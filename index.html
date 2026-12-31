@@ -1,0 +1,710 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>Umami 流量分析 — 依原版文件重現展示</title>
+<style>
+:root{--bg:#fafafa;--panel:#fff;--ink:#171717;--mut:#6b7280;--line:#e5e7eb;--acc:#2563eb;--acc2:#0f766e;--warn-bg:#fff7e6;--warn-line:#f0d48a;--warn-ink:#7a5b00;--chip:#f3f4f6;--bar:#dbeafe;--good:#15803d;--bad:#dc2626;--radius:12px}
+@media(prefers-color-scheme:dark){:root{--bg:#0a0a0a;--panel:#171717;--ink:#f5f5f5;--mut:#a3a3a3;--line:#2a2a2a;--acc:#60a5fa;--acc2:#2dd4bf;--warn-bg:#2a2105;--warn-line:#6b5510;--warn-ink:#f5d97a;--chip:#262626;--bar:#1e3a5f;--good:#4ade80;--bad:#f87171}}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"Segoe UI","Noto Sans TC","PingFang TC",sans-serif;padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+button,select,input{min-height:38px;font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:9px;padding:7px 13px}
+button:hover{border-color:var(--mut)}button.on{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+select,input{border:1px solid var(--line);background:var(--panel);border-radius:9px;padding:7px 10px;max-width:100%}
+a{color:var(--acc)}
+.banner{background:var(--warn-bg);border-bottom:1px solid var(--warn-line);color:var(--warn-ink);padding:10px 16px;font-size:13.5px}
+.banner b{font-weight:700}
+.layout{display:flex;max-width:1280px;margin:0 auto}
+nav.side{width:196px;flex:0 0 196px;padding:20px 12px;position:sticky;top:0;height:100vh;overflow:auto}
+nav.side .brand{font-size:21px;font-weight:800;letter-spacing:-.02em;padding:2px 10px 14px}
+nav.side .brand span{color:var(--mut);font-weight:500;font-size:12px;display:block;letter-spacing:0}
+nav.side a{display:flex;align-items:center;min-height:38px;padding:7px 10px;border-radius:9px;color:var(--ink);text-decoration:none;font-size:14.5px}
+nav.side a:hover{background:var(--chip)}
+main{flex:1;min-width:0;padding:20px 22px 60px}
+h1{font-size:24px;margin:0;letter-spacing:-.02em}
+h2{font-size:17px;margin:0 0 4px}
+.sub{color:var(--mut);font-size:13.5px;margin:0 0 14px}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0 6px}
+.toolbar .sp{flex:1}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+label.chk{display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:0 6px;cursor:pointer}
+label.chk input{width:18px;height:18px;min-height:0}
+.filters{display:flex;flex-wrap:wrap;gap:7px;margin:8px 0;min-height:0}
+.fchip{display:inline-flex;align-items:center;gap:6px;background:var(--bar);border-radius:999px;padding:4px 6px 4px 12px;font-size:13px}
+.fchip button{min-height:28px;padding:1px 9px;border-radius:999px}
+.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin:14px 0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+.kpi .lab{color:var(--mut);font-size:13px}
+.kpi .val{font-size:27px;font-weight:750;letter-spacing:-.02em;margin:2px 0}
+.delta{font-size:12.5px}.delta.up{color:var(--good)}.delta.down{color:var(--bad)}.delta.flat{color:var(--mut)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0}
+section{margin-top:30px;scroll-margin-top:14px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;color:var(--mut);font-weight:500;font-size:12.5px;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:last-child td{border-bottom:none}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.rowbtn{display:block;width:100%;text-align:left;border:none;background:none;padding:0;min-height:34px;position:relative}
+.rowbtn .fill{position:absolute;inset:2px auto 2px 0;background:var(--bar);border-radius:6px;z-index:0}
+.rowbtn .txt{position:relative;z-index:1;padding:5px 8px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.tabs button{padding:5px 12px}
+#chartWrap{position:relative}
+#tooltip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);border-radius:8px;padding:6px 10px;font-size:12.5px;display:none;z-index:5;white-space:nowrap}
+.live-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#22c55e;margin-right:7px;animation:pulse 1.6s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+@media(prefers-reduced-motion:reduce){.live-dot{animation:none}html{scroll-behavior:auto}}
+.bignum{font-size:44px;font-weight:800;letter-spacing:-.03em;line-height:1.1}
+.feed{list-style:none;margin:0;padding:0;font-size:13.5px}
+.feed li{padding:7px 2px;border-bottom:1px solid var(--line);display:flex;gap:9px;flex-wrap:wrap}
+.feed li:last-child{border-bottom:none}
+.feed .t{color:var(--mut);font-variant-numeric:tabular-nums}
+.tag{display:inline-block;background:var(--chip);border-radius:6px;padding:1px 8px;font-size:12px}
+.tag.ev{background:var(--bar)}
+.funnel-step{margin:10px 0}
+.funnel-bar{height:34px;border-radius:8px;background:var(--acc);color:#fff;display:flex;align-items:center;padding:0 12px;font-size:13.5px;font-weight:600;min-width:fit-content;transition:width .35s}
+.funnel-meta{font-size:12.5px;color:var(--mut);margin-top:3px}
+pre{background:var(--chip);border-radius:10px;padding:13px;white-space:pre-wrap;word-break:break-all;font-size:12.8px;line-height:1.5;margin:8px 0}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.formrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.heat{border-collapse:separate;border-spacing:3px}
+.heat td,.heat th{border:none;text-align:center;padding:6px 4px;border-radius:6px;font-size:12.5px}
+.status{font-size:12px;font-weight:700;border-radius:999px;padding:2px 10px;white-space:nowrap}
+.st-done{background:#dcfce7;color:#166534}.st-sub{background:#dbeafe;color:#1e40af}.st-mock{background:#fef3c7;color:#92400e}.st-block{background:#fee2e2;color:#991b1b}
+@media(prefers-color-scheme:dark){.st-done{background:#052e16;color:#86efac}.st-sub{background:#172554;color:#93c5fd}.st-mock{background:#451a03;color:#fcd34d}.st-block{background:#450a0a;color:#fca5a5}}
+.note{font-size:13px;color:var(--mut)}
+.goalbar{height:9px;background:var(--chip);border-radius:99px;overflow:hidden;margin-top:6px}
+.goalbar i{display:block;height:100%;background:var(--acc2)}
+@media(max-width:900px){
+ .layout{flex-direction:column}
+ nav.side{width:auto;flex:none;height:auto;position:static;padding:14px 14px 0;display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+ nav.side .brand{width:100%;padding-bottom:6px}
+ nav.side a{background:var(--chip);min-height:36px}
+ main{padding:14px 14px 56px}
+ .kpis{grid-template-columns:repeat(2,1fr)}
+ .grid2{grid-template-columns:1fr}
+ .kpi .val{font-size:23px}
+}
+</style>
+</head>
+<body>
+<div class="banner"><b>誠實標示：</b>本頁是依 Umami（umami-software/umami）原版公開文件／README 規格重現的展示站，<b>不是原版軟體</b>，未執行、未安裝原版程式碼。所有流量數據皆為頁面內產生的<b>示範（mock）資料</b>，不連任何伺服器；mock／子集／blocked 逐項標在最後的覆蓋清單。</div>
+<div class="layout">
+<nav class="side" aria-label="主選單">
+ <div class="brand">umami<span>網站流量分析 · 重現展示</span></div>
+ <a href="#overview">總覽</a><a href="#realtime">即時訪客</a><a href="#events">事件</a>
+ <a href="#goals">目標與漏斗</a><a href="#utm">UTM 與營收</a><a href="#retention">留存與旅程</a>
+ <a href="#install">安裝追蹤</a><a href="#coverage">覆蓋清單</a>
+</nav>
+<main>
+<section id="overview" style="margin-top:0">
+ <h1 id="siteTitle">example.com</h1>
+ <p class="sub">無 cookie、注重隱私的網站與產品分析（原版定位）。切換日期區間、點下方任一列加篩選，所有數字即時重算。</p>
+ <div class="toolbar">
+  <select id="siteSel" aria-label="選擇網站"></select>
+  <div class="seg" id="rangeSeg" role="group" aria-label="日期區間">
+   <button data-days="1">24 小時</button><button data-days="7">7 天</button>
+   <button data-days="30" class="on">30 天</button><button data-days="90">90 天</button>
+  </div>
+  <label class="chk"><input type="checkbox" id="compareChk" checked> 與前期比較</label>
+  <div class="sp"></div>
+  <button id="csvBtn">匯出 CSV</button>
+ </div>
+ <div class="filters" id="filterChips"></div>
+ <div class="kpis" id="kpis"></div>
+ <div class="card">
+  <div class="toolbar" style="margin-top:0">
+   <h2 style="margin:0">流量趨勢</h2><div class="sp"></div>
+   <select id="metricSel" aria-label="趨勢指標">
+    <option value="views">頁面瀏覽</option><option value="visitors">訪客</option><option value="visits">造訪</option>
+   </select>
+   <div class="seg" id="chartTypeSeg">
+    <button data-t="bar" class="on">長條圖</button><button data-t="line">折線圖</button>
+   </div>
+  </div>
+  <div id="chartWrap"><div id="chart"></div><div id="tooltip"></div></div>
+  <p class="note" id="chartNote"></p>
+ </div>
+ <div class="grid2">
+  <div class="card"><h2>頁面</h2><p class="sub">點頁面可篩選</p><div id="tblPages"></div></div>
+  <div class="card"><h2>來源（Referrer）</h2><p class="sub">點來源可篩選</p><div id="tblSources"></div></div>
+  <div class="card"><h2>國家／地區</h2><p class="sub">點國家可篩選</p><div id="tblCountries"></div></div>
+  <div class="card">
+   <div class="tabs" id="devTabs">
+    <button data-k="device" class="on">裝置</button><button data-k="browser">瀏覽器</button><button data-k="os">作業系統</button>
+   </div>
+   <div id="tblDevices"></div>
+  </div>
+ </div>
+</section>
+
+<section id="realtime">
+ <h2><span class="live-dot"></span>即時訪客 <span class="tag">mock 模擬</span></h2>
+ <p class="sub">原版即時檢視顯示目前在線訪客與最新活動；本頁以模擬資料流重現，數字會跳動、活動會進來。</p>
+ <div class="grid2">
+  <div class="card">
+   <div class="note">目前在線訪客</div><div class="bignum" id="liveCount">–</div>
+   <p class="note" id="liveMeta"></p>
+   <button id="livePause">暫停即時更新</button>
+   <h2 style="margin-top:18px">目前熱門頁面</h2><div id="livePages"></div>
+  </div>
+  <div class="card"><h2>最新活動</h2><ul class="feed" id="liveFeed"></ul></div>
+ </div>
+</section>
+
+<section id="events">
+ <h2>自訂事件</h2>
+ <p class="sub">原版可用 <code>data-umami-event</code> 或 <code>umami.track()</code> 追蹤點擊、註冊、下載等，並帶事件屬性。點事件看屬性分佈。</p>
+ <div class="grid2">
+  <div class="card"><div id="tblEvents"></div></div>
+  <div class="card"><h2 id="evPropTitle">事件屬性</h2><div id="tblEvProps"></div></div>
+ </div>
+</section>
+
+<section id="goals">
+ <h2>目標與漏斗</h2>
+ <p class="sub">目標＝定義要達成的事件，算轉換次數與轉換率；漏斗看每一步流失。兩者都跟著上方日期區間與篩選重算。</p>
+ <div class="grid2">
+  <div class="card">
+   <h2>目標轉換</h2><div id="goalList"></div>
+   <form class="formrow" id="goalForm">
+    <input id="goalName" placeholder="目標名稱（例：完成註冊）" required style="flex:1;min-width:150px">
+    <select id="goalEvent" aria-label="目標事件"></select>
+    <button type="submit">新增目標</button>
+   </form>
+  </div>
+  <div class="card"><h2>轉換漏斗</h2><p class="sub">首頁 → 產品頁 → 加入購物車 → 結帳 → 完成購買（固定步驟子集）</p><div id="funnel"></div></div>
+ </div>
+</section>
+
+<section id="utm">
+ <h2>UTM 活動與營收</h2>
+ <p class="sub">原版自動追蹤 UTM 參數；事件可帶金額做營收報表。下表為最後觸點（last-touch）歸因子集。</p>
+ <div class="kpis" style="grid-template-columns:repeat(3,1fr)" id="revKpis"></div>
+ <div class="card"><div id="tblUtm"></div></div>
+</section>
+
+<section id="retention">
+ <h2>留存與使用者旅程</h2>
+ <p class="sub">留存：以首次造訪週分組，看之後各週回訪比例。旅程：最常見的頁面路徑。</p>
+ <div class="grid2">
+  <div class="card"><h2>留存 Cohort（週）</h2><div id="tblRetention" style="overflow-x:auto"></div></div>
+  <div class="card"><h2>常見旅程路徑</h2><div id="tblJourney"></div></div>
+ </div>
+</section>
+
+<section id="install">
+ <h2>安裝追蹤（新增網站）</h2>
+ <p class="sub">原版流程：新增網站 → 把追蹤 script 貼進網站 <code>&lt;head&gt;</code> → 開始看數據。在這裡新增的網站會出現在上方切換器，數據為示範產生。</p>
+ <div class="card">
+  <form class="formrow" id="siteForm">
+   <input id="siteName" placeholder="網站名稱（例：my-shop）" required>
+   <input id="siteDomain" placeholder="網域（例：shop.example.tw）" required>
+   <button type="submit">新增網站</button>
+  </form>
+  <p class="note">目前網站的追蹤 script（示範 ID）：</p>
+  <pre><code id="scriptSnippet"></code></pre>
+  <button id="copyScript">複製 script</button>
+  <p class="note" style="margin-top:16px">自訂事件寫法（原版文件）：</p>
+  <pre><code>&lt;button data-umami-event="signup-button"&gt;註冊&lt;/button&gt;
+
+umami.track('purchase', { plan: 'pro', revenue: 29, currency: 'USD' });</code></pre>
+  <p class="note">REST API（mock 預覽，依目前篩選即時組裝）：<code>GET /api/websites/:id/stats</code></p>
+  <pre><code id="apiPreview"></code></pre>
+ </div>
+</section>
+
+<section id="coverage">
+ <h2>覆蓋清單（依原版文件盤點）</h2>
+ <p class="sub" id="coverageSummary"></p>
+ <div class="card"><div id="tblCoverage"></div></div>
+ <p class="note" style="margin-top:12px">規格來源：<a href="https://docs.umami.is/llms-full.txt" target="_blank" rel="noopener">Umami 官方文件（v3）</a>、<a href="https://github.com/umami-software/umami" target="_blank" rel="noopener">umami-software/umami（GitHub）</a>。原版為 MIT 授權、可自架（Node.js + PostgreSQL）或使用 Umami Cloud；本頁未安裝、未執行原版程式碼，也未推 GitHub 公開。</p>
+</section>
+</main>
+</div>
+
+<script>
+"use strict";
+/* ---------- deterministic demo data (mock) ---------- */
+function rng(seed){var s=seed>>>0;return function(){s=(s*1664525+1013904223)>>>0;return s/4294967296}}
+function hashStr(str){var h=2166136261;for(var i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
+function pick(r,arr,w){var x=r(),acc=0;for(var i=0;i<arr.length;i++){acc+=w[i];if(x<acc)return arr[i]}return arr[arr.length-1]}
+
+var PAGES=["/","/pricing","/features","/blog/getting-started","/blog/privacy-analytics","/docs","/download","/about","/blog/umami-vs-ga","/login"];
+var SOURCES=["Direct","google.com","github.com","twitter.com","facebook.com","youtube.com","bing.com","producthunt.com","chatgpt.com","perplexity.ai"];
+var SOURCE_W=[.30,.27,.10,.07,.06,.05,.04,.04,.04,.03];
+var COUNTRIES=["台灣","美國","日本","德國","英國","法國","加拿大","印度","巴西","荷蘭"];
+var COUNTRY_W=[.34,.20,.09,.07,.06,.05,.05,.05,.05,.04];
+var DEVICES=["desktop","mobile","tablet"],DEVICE_W=[.55,.40,.05];
+var BROWSERS=["Chrome","Safari","Firefox","Edge","Samsung Internet"];
+var OSES=["Windows","macOS","Android","iOS","Linux"];
+var CAMPAIGNS=[null,null,null,"spring-launch","newsletter-apr","google-ads-brand","partner-blog","producthunt-launch"];
+var EVENT_DEFS={
+ "signup":{label:"signup（註冊）",prop:"plan",vals:["free","pro","business"],w:[.6,.3,.1]},
+ "purchase":{label:"purchase（購買）",prop:"plan",vals:["pro","business"],w:[.75,.25]},
+ "download":{label:"download（下載）",prop:"file",vals:["umami-linux.zip","umami-docker.tar","press-kit.pdf"],w:[.5,.35,.15]},
+ "click-cta":{label:"click-cta（點 CTA）",prop:"position",vals:["hero","pricing","footer","nav"],w:[.45,.3,.15,.1]},
+ "search":{label:"search（站內搜尋）",prop:"category",vals:["docs","pricing","api","install"],w:[.4,.25,.2,.15]},
+ "video-play":{label:"video-play（播影片）",prop:"video",vals:["intro","demo","tutorial"],w:[.5,.3,.2]}
+};
+
+function genData(seed,scale){
+ var r=rng(seed),sessions=[],today=new Date();today.setHours(0,0,0,0);
+ var visitorPool=Math.round(2600*scale);
+ for(var d=89;d>=0;d--){
+  var date=new Date(today.getTime()-d*864e5),dow=date.getDay();
+  var base=scale*(165+26*Math.sin((89-d)/9)+ (dow===0||dow===6?-34:20) + (89-d)*0.3);
+  var n=Math.max(20,Math.round(base*(0.82+r()*0.36)));
+  for(var i=0;i<n;i++){
+   var visitor="v"+Math.floor(Math.pow(r(),1.35)*visitorPool);
+   var source=pick(r,SOURCES,SOURCE_W),country=pick(r,COUNTRIES,COUNTRY_W);
+   var device=pick(r,DEVICES,DEVICE_W);
+   var browser=device==="mobile"||device==="tablet"?pick(r,["Chrome","Safari","Samsung Internet"],[.55,.35,.1]):pick(r,BROWSERS,[.62,.14,.1,.1,.04]);
+   var os=device==="mobile"||device==="tablet"?pick(r,["Android","iOS"],[.58,.42]):pick(r,OSES,[.52,.28,.02,.02,.16]);
+   var stage=0,roll=r();
+   if(roll<.42)stage=1; if(roll<.20)stage=2; if(roll<.105)stage=3; if(roll<.062)stage=4;
+   var pages=["/"];
+   if(stage>=1)pages.push("/pricing");
+   var extra=Math.floor(Math.pow(r(),1.6)*4);
+   for(var e=0;e<extra;e++){var p=PAGES[2+Math.floor(r()*(PAGES.length-2))];if(pages[pages.length-1]!==p)pages.push(p)}
+   if(r()<.16)pages.push("/blog/getting-started");
+   var events=[];
+   function addEv(name){var def=EVENT_DEFS[name];events.push({name:name,prop:pick(r,def.vals,def.w)})}
+   if(r()<.30)addEv("click-cta");
+   if(r()<.11)addEv("search");
+   if(r()<.08)addEv("video-play");
+   if(r()<.09)addEv("download");
+   if(r()<.075)addEv("signup");
+   if(stage>=2)events.push({name:"add-to-cart",prop:"pro"});
+   if(stage>=3)events.push({name:"checkout",prop:"card"});
+   var revenue=0;
+   if(stage>=4){addEv("purchase");revenue=events[events.length-1].prop==="business"?79:29}
+   var campaign=source==="Direct"&&r()<.25?pick(r,CAMPAIGNS.slice(3),[.25,.2,.2,.18,.17]):(r()<.07?pick(r,CAMPAIGNS.slice(3),[.25,.2,.2,.18,.17]):null);
+   sessions.push({day:d,hour:Math.min(23,Math.max(0,Math.round(13+(r()+r()+r()-1.5)*7))),
+    visitor:visitor,pages:pages,source:source,country:country,device:device,browser:browser,os:os,
+    duration:Math.round(18+Math.pow(r(),1.4)*620+pages.length*35),events:events,stage:stage,
+    campaign:campaign,revenue:revenue});
+  }
+ }
+ return sessions;
+}
+
+var sites=[
+ {name:"example.com",domain:"example.com",seed:hashStr("example.com"),scale:1},
+ {name:"my-blog",domain:"blog.example.tw",seed:hashStr("my-blog"),scale:.45},
+ {name:"shop-demo",domain:"shop.example.tw",seed:hashStr("shop-demo"),scale:1.7}
+];
+var state={site:0,days:30,compare:true,metric:"views",chartType:"bar",devKey:"device",
+ filters:{},selEvent:"signup",livePaused:false};
+var dataCache={};
+function data(){var s=sites[state.site];if(!dataCache[s.seed])dataCache[s.seed]=genData(s.seed,s.scale);return dataCache[s.seed]}
+function fakeUuid(seed){var r=rng(seed),h="";for(var i=0;i<32;i++)h+="0123456789abcdef"[Math.floor(r()*16)];
+ return h.slice(0,8)+"-"+h.slice(8,12)+"-4"+h.slice(13,16)+"-a"+h.slice(17,20)+"-"+h.slice(20)}
+
+/* ---------- filtering & aggregation ---------- */
+function filtered(offset){
+ var hi=offset||0,lo=hi+state.days-1,f=state.filters;
+ return data().filter(function(s){
+  if(s.day<hi||s.day>lo)return false;
+  if(f.source&&s.source!==f.source)return false;
+  if(f.country&&s.country!==f.country)return false;
+  if(f.device&&s.device!==f.device)return false;
+  if(f.browser&&s.browser!==f.browser)return false;
+  if(f.os&&s.os!==f.os)return false;
+  if(f.page&&s.pages.indexOf(f.page)<0)return false;
+  return true;
+ });
+}
+function stats(list){
+ var views=0,visitors={},bounce=0,dur=0;
+ list.forEach(function(s){views+=s.pages.length;visitors[s.visitor]=1;dur+=s.duration;
+  if(s.pages.length===1&&s.events.length===0)bounce++});
+ return {views:views,visits:list.length,visitors:Object.keys(visitors).length,
+  bounce:list.length?bounce/list.length*100:0,duration:list.length?dur/list.length:0};
+}
+function fmt(n){return Math.round(n).toLocaleString("zh-TW")}
+function fmtDur(sec){var m=Math.floor(sec/60),s=Math.round(sec%60);return m+"m "+(s<10?"0":"")+s+"s"}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function countBy(list,keyFn,weightFn){
+ var m={};list.forEach(function(s){var k=keyFn(s);if(k==null)return;m[k]=(m[k]||0)+(weightFn?weightFn(s):1)});
+ return Object.keys(m).map(function(k){return{k:k,v:m[k]}}).sort(function(a,b){return b.v-a.v});
+}
+function breakdownTable(rows,filterKey,unit){
+ if(!rows.length)return '<p class="note">此區間無資料</p>';
+ var max=rows[0].v,total=rows.reduce(function(a,r){return a+r.v},0);
+ var html="<table><tr><th>名稱</th><th class='num'>"+unit+"</th><th class='num'>佔比</th></tr>";
+ rows.slice(0,8).forEach(function(r){
+  var pct=total?r.v/total*100:0;
+  var name=filterKey?'<button class="rowbtn" data-filter="'+filterKey+'" data-value="'+esc(r.k)+'" title="點此篩選"><span class="fill" style="width:'+(r.v/max*100)+'%"></span><span class="txt">'+esc(r.k)+'</span></button>':esc(r.k);
+  html+="<tr><td>"+name+"</td><td class='num'>"+fmt(r.v)+"</td><td class='num'>"+pct.toFixed(1)+"%</td></tr>";
+ });
+ return html+"</table>";
+}
+
+/* ---------- render ---------- */
+var cur=[],prev=[];
+function render(){
+ cur=filtered(0);prev=filtered(state.days);
+ renderFilters();renderKpis();renderChart();renderBreakdowns();
+ renderEvents();renderGoals();renderFunnel();renderUtm();renderRetention();renderJourney();renderInstall();
+}
+function renderFilters(){
+ var labels={source:"來源",country:"國家",device:"裝置",browser:"瀏覽器",os:"作業系統",page:"頁面"};
+ var keys=Object.keys(state.filters);
+ document.getElementById("filterChips").innerHTML=keys.length?
+  keys.map(function(k){return '<span class="fchip">'+labels[k]+"："+esc(state.filters[k])+
+   '<button data-unfilter="'+k+'" aria-label="移除篩選">✕</button></span>'}).join("")+
+  '<button id="clearFilters">清除全部篩選</button>':"";
+ var cf=document.getElementById("clearFilters");
+ if(cf)cf.onclick=function(){state.filters={};render()};
+ document.querySelectorAll("[data-unfilter]").forEach(function(b){
+  b.onclick=function(){delete state.filters[b.getAttribute("data-unfilter")];render()}});
+}
+function deltaHtml(now,before,invert){
+ if(!state.compare)return '<span class="delta flat">未啟用前期比較</span>';
+ if(!before)return '<span class="delta flat">前期無資料</span>';
+ var pct=(now-before)/before*100,good=invert?pct<0:pct>0;
+ var cls=Math.abs(pct)<0.05?"flat":(good?"up":"down");
+ var arrow=pct>0.05?"▲":(pct<-0.05?"▼":"—");
+ return '<span class="delta '+cls+'">'+arrow+" "+Math.abs(pct).toFixed(1)+"% vs 前期</span>";
+}
+function renderKpis(){
+ var a=stats(cur),b=stats(prev);
+ var cards=[
+  ["頁面瀏覽 Views",fmt(a.views),deltaHtml(a.views,b.views)],
+  ["造訪 Visits",fmt(a.visits),deltaHtml(a.visits,b.visits)],
+  ["訪客 Visitors",fmt(a.visitors),deltaHtml(a.visitors,b.visitors)],
+  ["跳出率 Bounce rate",a.bounce.toFixed(1)+"%",deltaHtml(a.bounce,b.bounce,true)],
+  ["平均造訪時長",fmtDur(a.duration),deltaHtml(a.duration,b.duration)]
+ ];
+ document.getElementById("kpis").innerHTML=cards.map(function(c){
+  return '<div class="card kpi"><div class="lab">'+c[0]+'</div><div class="val">'+c[1]+"</div>"+c[2]+"</div>"}).join("");
+}
+function series(){
+ var buckets=[],labels=[],today=new Date();today.setHours(0,0,0,0);
+ if(state.days===1){
+  for(var h=0;h<24;h++){buckets.push([]);labels.push(h+":00")}
+  cur.forEach(function(s){if(s.day===0)buckets[s.hour].push(s)});
+ }else{
+  for(var d=state.days-1;d>=0;d--){
+   buckets.push([]);
+   var dt=new Date(today.getTime()-d*864e5);
+   labels.push((dt.getMonth()+1)+"/"+dt.getDate());
+  }
+  cur.forEach(function(s){buckets[state.days-1-s.day].push(s)});
+ }
+ var vals=buckets.map(function(list){var st=stats(list);return st[state.metric]});
+ return {vals:vals,labels:labels};
+}
+function renderChart(){
+ var s=series(),vals=s.vals,max=Math.max.apply(null,vals.concat([1]));
+ var W=920,H=260,P=34,iw=W-P*2,ih=H-P-14,n=vals.length;
+ var step=iw/n,bw=Math.max(2,step*0.68);
+ var svg='<svg viewBox="0 0 '+W+" "+H+'" width="100%" role="img" aria-label="流量趨勢圖">';
+ [0,.25,.5,.75,1].forEach(function(f){
+  var y=14+ih*(1-f);
+  svg+='<line x1="'+P+'" y1="'+y+'" x2="'+(W-P)+'" y2="'+y+'" stroke="var(--line)"/>';
+  svg+='<text x="'+(P-6)+'" y="'+(y+4)+'" text-anchor="end" font-size="11" fill="var(--mut)">'+fmt(max*f)+"</text>";
+ });
+ if(state.chartType==="bar"){
+  vals.forEach(function(v,i){
+   var h=ih*v/max,x=P+i*step+(step-bw)/2,y=14+ih-h;
+   svg+='<rect class="bar" data-i="'+i+'" x="'+x+'" y="'+y+'" width="'+bw+'" height="'+Math.max(h,1)+'" rx="3" fill="var(--acc)" opacity="0.85"/>';
+  });
+ }else{
+  var pts=vals.map(function(v,i){return (P+i*step+step/2)+","+(14+ih-ih*v/max)}).join(" ");
+  svg+='<polyline points="'+pts+'" fill="none" stroke="var(--acc)" stroke-width="2.5"/>';
+  vals.forEach(function(v,i){
+   svg+='<circle class="bar" data-i="'+i+'" cx="'+(P+i*step+step/2)+'" cy="'+(14+ih-ih*v/max)+'" r="4" fill="var(--acc)"/>';
+  });
+ }
+ var every=n>14?Math.ceil(n/10):1;
+ s.labels.forEach(function(l,i){if(i%every===0)
+  svg+='<text x="'+(P+i*step+step/2)+'" y="'+(H-6)+'" text-anchor="middle" font-size="11" fill="var(--mut)">'+l+"</text>"});
+ svg+="</svg>";
+ document.getElementById("chart").innerHTML=svg;
+ var metricName={views:"頁面瀏覽",visitors:"訪客",visits:"造訪"}[state.metric];
+ document.getElementById("chartNote").textContent=
+  (state.days===1?"今日逐小時":"最近 "+state.days+" 天逐日")+" · "+metricName+" · 合計 "+fmt(vals.reduce(function(a,b){return a+b},0))+"（示範資料）";
+ var tip=document.getElementById("tooltip"),wrap=document.getElementById("chartWrap");
+ document.querySelectorAll("#chart .bar").forEach(function(el){
+  el.addEventListener("pointerenter",function(ev){
+   var i=+el.getAttribute("data-i");
+   tip.textContent=s.labels[i]+" · "+metricName+" "+fmt(vals[i]);
+   tip.style.display="block";
+   var r=wrap.getBoundingClientRect();
+   tip.style.left=Math.min(r.width-130,ev.clientX-r.left+12)+"px";
+   tip.style.top=(ev.clientY-r.top-8)+"px";
+  });
+  el.addEventListener("pointerleave",function(){tip.style.display="none"});
+ });
+}
+function renderBreakdowns(){
+ var pageRows=countBy(cur,function(){return null});
+ var pm={};cur.forEach(function(s){s.pages.forEach(function(p){pm[p]=(pm[p]||0)+1})});
+ pageRows=Object.keys(pm).map(function(k){return{k:k,v:pm[k]}}).sort(function(a,b){return b.v-a.v});
+ document.getElementById("tblPages").innerHTML=breakdownTable(pageRows,"page","瀏覽");
+ document.getElementById("tblSources").innerHTML=breakdownTable(countBy(cur,function(s){return s.source}),"source","造訪");
+ document.getElementById("tblCountries").innerHTML=breakdownTable(countBy(cur,function(s){return s.country}),"country","造訪");
+ var key=state.devKey;
+ document.getElementById("tblDevices").innerHTML=breakdownTable(countBy(cur,function(s){return s[key]}),key,"造訪");
+ document.querySelectorAll("[data-filter]").forEach(function(b){
+  b.onclick=function(){state.filters[b.getAttribute("data-filter")]=b.getAttribute("data-value");render();
+   document.getElementById("overview").scrollIntoView({behavior:"smooth"})};
+ });
+}
+function eventRows(){
+ var m={};
+ cur.forEach(function(s){var seen={};s.events.forEach(function(e){
+  if(!m[e.name])m[e.name]={k:e.name,v:0,visitors:{}};
+  m[e.name].v++;m[e.name].visitors[s.visitor]=1;seen[e.name]=1})});
+ return Object.keys(m).map(function(k){return{k:k,v:m[k].v,u:Object.keys(m[k].visitors).length}})
+  .sort(function(a,b){return b.v-a.v});
+}
+function renderEvents(){
+ var rows=eventRows();
+ var html="<table><tr><th>事件</th><th class='num'>次數</th><th class='num'>訪客</th></tr>";
+ rows.forEach(function(r){
+  html+="<tr><td><button class='rowbtn' data-event='"+esc(r.k)+"'><span class='txt'>"+
+   (r.k===state.selEvent?"● ":"")+esc((EVENT_DEFS[r.k]||{}).label||r.k)+"</span></button></td>"+
+   "<td class='num'>"+fmt(r.v)+"</td><td class='num'>"+fmt(r.u)+"</td></tr>"});
+ document.getElementById("tblEvents").innerHTML=html+"</table>";
+ document.querySelectorAll("[data-event]").forEach(function(b){
+  b.onclick=function(){state.selEvent=b.getAttribute("data-event");renderEvents()}});
+ var def=EVENT_DEFS[state.selEvent];
+ document.getElementById("evPropTitle").textContent="事件屬性："+state.selEvent+(def?"（"+def.prop+"）":"");
+ var pm={};
+ cur.forEach(function(s){s.events.forEach(function(e){if(e.name===state.selEvent)pm[e.prop]=(pm[e.prop]||0)+1})});
+ var prows=Object.keys(pm).map(function(k){return{k:k,v:pm[k]}}).sort(function(a,b){return b.v-a.v});
+ document.getElementById("tblEvProps").innerHTML=breakdownTable(prows,null,"次數");
+ var sel=document.getElementById("goalEvent");
+ sel.innerHTML=Object.keys(EVENT_DEFS).map(function(k){
+  return '<option value="'+k+'">'+esc(EVENT_DEFS[k].label)+"</option>"}).join("");
+}
+var goals=[{name:"完成註冊",event:"signup"},{name:"完成購買",event:"purchase"},{name:"下載產品",event:"download"}];
+function renderGoals(){
+ var visits=cur.length||1;
+ document.getElementById("goalList").innerHTML=goals.map(function(g,i){
+  var conv=cur.filter(function(s){return s.events.some(function(e){return e.name===g.event})}).length;
+  var rate=conv/visits*100;
+  return '<div style="padding:10px 0;border-bottom:1px solid var(--line)">'+
+   '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>'+esc(g.name)+
+   '</b><span class="note">'+esc(g.event)+' · '+fmt(conv)+' 次 · '+rate.toFixed(2)+'%</span>'+
+   '<button data-delgoal="'+i+'" aria-label="刪除目標">刪除</button></div>'+
+   '<div class="goalbar"><i style="width:'+Math.min(100,rate*4)+'%"></i></div></div>';
+ }).join("")||'<p class="note">尚無目標，用下方表單新增。</p>';
+ document.querySelectorAll("[data-delgoal]").forEach(function(b){
+  b.onclick=function(){goals.splice(+b.getAttribute("data-delgoal"),1);renderGoals()}});
+}
+function renderFunnel(){
+ var steps=["造訪首頁","瀏覽產品頁 /pricing","加入購物車 add-to-cart","進入結帳 checkout","完成購買 purchase"];
+ var counts=[0,1,2,3,4].map(function(st){return cur.filter(function(s){return s.stage>=st}).length});
+ var top=counts[0]||1;
+ document.getElementById("funnel").innerHTML=steps.map(function(name,i){
+  var pct=counts[i]/top*100;
+  var drop=i===0?"":(" · 上一步轉換 "+(counts[i-1]?counts[i]/counts[i-1]*100:0).toFixed(1)+"%");
+  return '<div class="funnel-step"><div class="funnel-bar" style="width:'+Math.max(pct,9)+'%">'+
+   esc(name)+"　"+fmt(counts[i])+'</div><div class="funnel-meta">佔造訪 '+pct.toFixed(1)+"%"+drop+"</div></div>";
+ }).join("");
+}
+function renderUtm(){
+ var orders=cur.filter(function(s){return s.revenue>0});
+ var rev=orders.reduce(function(a,s){return a+s.revenue},0);
+ document.getElementById("revKpis").innerHTML=[
+  ["營收 Revenue","US$ "+fmt(rev)],["訂單 Orders",fmt(orders.length)],
+  ["平均客單 AOV","US$ "+(orders.length?(rev/orders.length).toFixed(2):"0")]
+ ].map(function(c){return '<div class="card kpi"><div class="lab">'+c[0]+'</div><div class="val">'+c[1]+"</div></div>"}).join("");
+ var m={};
+ cur.forEach(function(s){var k=s.campaign||"（無 UTM）";
+  if(!m[k])m[k]={k:k,visits:0,conv:0,rev:0};
+  m[k].visits++;if(s.revenue>0){m[k].conv++;m[k].rev+=s.revenue}});
+ var rows=Object.keys(m).map(function(k){return m[k]}).sort(function(a,b){return b.visits-a.visits});
+ var html="<table><tr><th>utm_campaign</th><th class='num'>造訪</th><th class='num'>購買轉換</th><th class='num'>轉換率</th><th class='num'>營收</th></tr>";
+ rows.forEach(function(r){html+="<tr><td>"+esc(r.k)+"</td><td class='num'>"+fmt(r.visits)+
+  "</td><td class='num'>"+fmt(r.conv)+"</td><td class='num'>"+(r.visits?r.conv/r.visits*100:0).toFixed(2)+
+  "%</td><td class='num'>US$ "+fmt(r.rev)+"</td></tr>"});
+ document.getElementById("tblUtm").innerHTML=html+"</table>";
+}
+function renderRetention(){
+ var weeks=6,byVisitor={};
+ data().forEach(function(s){var w=Math.floor(s.day/7);
+  if(w<weeks){if(!byVisitor[s.visitor])byVisitor[s.visitor]={};byVisitor[s.visitor][w]=1}});
+ var cohorts=[];
+ for(var c=weeks-1;c>=0;c--)cohorts.push({first:c,size:0,ret:[0,0,0,0,0,0]});
+ Object.keys(byVisitor).forEach(function(v){
+  var ws=Object.keys(byVisitor[v]).map(Number);
+  var first=Math.max.apply(null,ws);
+  var cohort=cohorts[weeks-1-first];if(!cohort)return;
+  cohort.size++;
+  for(var k=0;k<weeks;k++){if(byVisitor[v][first-k])cohort.ret[k]++}
+ });
+ var html="<table class='heat'><tr><th>首次造訪</th><th>人數</th>";
+ for(var k=0;k<weeks;k++)html+="<th>第 "+k+" 週</th>";
+ html+="</tr>";
+ cohorts.forEach(function(c,i){
+  html+="<tr><td>"+(i===weeks-1?"本週":(weeks-1-i)+" 週前")+"</td><td>"+fmt(c.size)+"</td>";
+  for(var k=0;k<weeks;k++){
+   if(k>weeks-1-i){html+="<td>–</td>";continue}
+   var pct=c.size?c.ret[k]/c.size*100:0;
+   html+='<td style="background:rgba(37,99,235,'+(pct/130).toFixed(2)+')">'+pct.toFixed(0)+"%</td>";
+  }
+  html+="</tr>";
+ });
+ document.getElementById("tblRetention").innerHTML=html+"</table><p class='note'>以全部 90 天示範資料計算，不受上方區間影響。</p>";
+}
+function renderJourney(){
+ var rows=countBy(cur,function(s){return s.pages.slice(0,3).join(" → ")});
+ document.getElementById("tblJourney").innerHTML=breakdownTable(rows,null,"造訪");
+}
+function renderInstall(){
+ var s=sites[state.site];
+ document.getElementById("siteTitle").textContent=s.domain;
+ document.getElementById("scriptSnippet").textContent=
+  '<script defer src="https://cloud.umami.is/script.js" data-website-id="'+fakeUuid(s.seed)+'"><\/script>';
+ var a=stats(cur);
+ document.getElementById("apiPreview").textContent=JSON.stringify({
+  website:s.domain,rangeDays:state.days,filters:state.filters,
+  pageviews:a.views,visits:a.visits,visitors:a.visitors,
+  bounceRate:+a.bounce.toFixed(1),avgDurationSec:Math.round(a.duration),
+  note:"mock preview — not a real API response"},null,2);
+}
+
+/* ---------- realtime (mock stream) ---------- */
+var live={feed:[],pages:{"/":16,"/pricing":8,"/features":5,"/blog/getting-started":5,"/docs":4,"/download":3,"/blog/privacy-analytics":2}};
+function liveTotal(){return Object.keys(live.pages).reduce(function(a,p){return a+live.pages[p]},0)}
+function liveTick(){
+ if(state.livePaused)return;
+ var r=Math.random;
+ var isEvent=r()<0.32;
+ var page=PAGES[Math.floor(r()*PAGES.length)];
+ /* arrivals join a page, departures leave one: page counts always sum to the online total */
+ var arrivals=1+Math.floor(r()*3),departures=Math.floor(r()*3),i,p;
+ for(i=0;i<arrivals;i++){p=PAGES[Math.floor(r()*PAGES.length)];live.pages[p]=(live.pages[p]||0)+1}
+ for(i=0;i<departures;i++){
+  var occupied=Object.keys(live.pages).filter(function(k){return live.pages[k]>0});
+  if(occupied.length&&liveTotal()>8){p=occupied[Math.floor(r()*occupied.length)];live.pages[p]--}
+ }
+ var item={time:new Date().toLocaleTimeString("zh-TW",{hour12:false}),
+  kind:isEvent?Object.keys(EVENT_DEFS)[Math.floor(r()*6)]:page,
+  isEvent:isEvent,source:SOURCES[Math.floor(r()*SOURCES.length)],
+  country:COUNTRIES[Math.floor(r()*COUNTRIES.length)],
+  device:DEVICES[Math.floor(r()*2)]};
+ live.feed.unshift(item);live.feed=live.feed.slice(0,9);
+ renderLive();
+}
+function renderLive(){
+ document.getElementById("liveCount").textContent=liveTotal();
+ document.getElementById("liveMeta").textContent="模擬資料流 · 每 2.5 秒更新"+(state.livePaused?"（已暫停）":"");
+ var rows=Object.keys(live.pages).map(function(k){return{k:k,v:live.pages[k]}})
+  .filter(function(r){return r.v>0}).sort(function(a,b){return b.v-a.v});
+ document.getElementById("livePages").innerHTML=breakdownTable(rows,null,"在線");
+ document.getElementById("liveFeed").innerHTML=live.feed.map(function(f){
+  return '<li><span class="t">'+f.time+'</span><span class="tag'+(f.isEvent?" ev":"")+'">'+
+   (f.isEvent?"事件 ":"頁面 ")+esc(f.kind)+'</span><span>'+esc(f.country)+" · "+esc(f.device)+
+   " · 來自 "+esc(f.source)+"</span></li>"}).join("");
+}
+
+/* ---------- coverage ---------- */
+var COVERAGE=[
+ ["新增網站＋追蹤 script 安裝","done","可新增網站、產生 script 片段（示範 ID）"],
+ ["無 cookie／隱私優先追蹤","sub","本頁不做任何追蹤；原版以雜湊識別訪客，僅說明"],
+ ["總覽 KPI（瀏覽／造訪／訪客／跳出率／時長）","done","示範資料即時計算"],
+ ["流量趨勢圖（長條／折線切換）","done","含 hover 數值"],
+ ["日期區間切換＋前期比較","done","24 小時／7／30／90 天，全部重算"],
+ ["篩選器（來源／國家／裝置／瀏覽器／OS／頁面）","done","點任一列加入篩選，可移除"],
+ ["頁面／來源／國家／裝置／瀏覽器／OS 分佈","done","前 8 名＋佔比"],
+ ["即時訪客（Realtime）","mock","模擬資料流，可暫停；非真實連線"],
+ ["自訂事件＋事件屬性分佈","done","點事件看屬性；示範資料"],
+ ["目標 Goals（新增／刪除／轉換率）","done","頁面內狀態，不保存"],
+ ["漏斗 Funnel（流失分析）","sub","固定五步驟，不可自訂步驟順序"],
+ ["UTM 活動追蹤","done","依 campaign 分組"],
+ ["營收報表 Revenue","sub","僅購買事件金額、單一幣別 USD"],
+ ["歸因 Attribution","sub","僅最後觸點（UTM 表）；無多觸點模型"],
+ ["留存 Cohort","sub","週 cohort 熱力表；無自訂 cohort 儲存"],
+ ["使用者旅程 Journey","sub","前三步路徑排行"],
+ ["Boards 自訂儀表板","block","需原版後端與帳號，未重現"],
+ ["Teams／使用者／權限","block","需後端帳號系統"],
+ ["分享連結（公開統計頁）","block","需後端產生連結"],
+ ["REST API","mock","僅依目前篩選組裝 JSON 預覽，無真實端點"],
+ ["MCP server（AI 查詢分析）","block","需原版服務，未重現"],
+ ["Session Replay／Heatmap","block","需 recorder.js 與真實錄製資料"],
+ ["Links／Pixels 追蹤","block","需後端短連結與像素端點"],
+ ["自架部署（Docker／PostgreSQL）","block","依約定未安裝、未執行原版程式碼"]
+];
+(function(){
+ var names={done:"已重現",sub:"子集",mock:"mock",block:"blocked"};
+ var counts={done:0,sub:0,mock:0,block:0};
+ COVERAGE.forEach(function(c){counts[c[1]]++});
+ document.getElementById("coverageSummary").textContent=
+  "共 "+COVERAGE.length+" 項：已重現 "+counts.done+"、子集 "+counts.sub+"、mock "+counts.mock+
+  "、blocked "+counts.block+"。核心迴圈（區間／篩選／事件／目標／漏斗）皆可操作；blocked 皆因需要原版後端、帳號或真實追蹤資料。";
+ var html="<table><tr><th>#</th><th>原版功能</th><th>狀態</th><th>說明</th></tr>";
+ COVERAGE.forEach(function(c,i){
+  html+="<tr><td>"+(i+1)+"</td><td>"+esc(c[0])+'</td><td><span class="status st-'+c[1]+'">'+
+   names[c[1]]+"</span></td><td class='note'>"+esc(c[2])+"</td></tr>"});
+ document.getElementById("tblCoverage").innerHTML=html+"</table>";
+})();
+
+/* ---------- wiring ---------- */
+function renderSiteSel(){
+ document.getElementById("siteSel").innerHTML=sites.map(function(s,i){
+  return '<option value="'+i+'"'+(i===state.site?" selected":"")+">"+esc(s.name)+"（"+esc(s.domain)+"）</option>"}).join("");
+}
+document.getElementById("siteSel").onchange=function(e){state.site=+e.target.value;state.filters={};render()};
+document.querySelectorAll("#rangeSeg button").forEach(function(b){
+ b.onclick=function(){state.days=+b.getAttribute("data-days");
+  document.querySelectorAll("#rangeSeg button").forEach(function(x){x.classList.toggle("on",x===b)});render()}});
+document.getElementById("compareChk").onchange=function(e){state.compare=e.target.checked;renderKpis()};
+document.getElementById("metricSel").onchange=function(e){state.metric=e.target.value;renderChart()};
+document.querySelectorAll("#chartTypeSeg button").forEach(function(b){
+ b.onclick=function(){state.chartType=b.getAttribute("data-t");
+  document.querySelectorAll("#chartTypeSeg button").forEach(function(x){x.classList.toggle("on",x===b)});renderChart()}});
+document.querySelectorAll("#devTabs button").forEach(function(b){
+ b.onclick=function(){state.devKey=b.getAttribute("data-k");
+  document.querySelectorAll("#devTabs button").forEach(function(x){x.classList.toggle("on",x===b)});renderBreakdowns()}});
+document.getElementById("goalForm").onsubmit=function(e){
+ e.preventDefault();
+ var name=document.getElementById("goalName").value.trim();
+ if(!name)return;
+ goals.push({name:name,event:document.getElementById("goalEvent").value});
+ document.getElementById("goalName").value="";renderGoals();
+};
+document.getElementById("siteForm").onsubmit=function(e){
+ e.preventDefault();
+ var name=document.getElementById("siteName").value.trim();
+ var domain=document.getElementById("siteDomain").value.trim();
+ if(!name||!domain)return;
+ sites.push({name:name,domain:domain,seed:hashStr(domain+name),scale:.6+Math.random()});
+ state.site=sites.length-1;state.filters={};
+ document.getElementById("siteName").value="";document.getElementById("siteDomain").value="";
+ renderSiteSel();render();
+ document.getElementById("overview").scrollIntoView({behavior:"smooth"});
+};
+document.getElementById("copyScript").onclick=function(){
+ var txt=document.getElementById("scriptSnippet").textContent,btn=this;
+ function done(){btn.textContent="已複製 ✓";setTimeout(function(){btn.textContent="複製 script"},1600)}
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(done,done);
+ else done();
+};
+document.getElementById("csvBtn").onclick=function(){
+ var s=series();
+ var csv="period,"+state.metric+"\n"+s.labels.map(function(l,i){return l+","+s.vals[i]}).join("\n");
+ var a=document.createElement("a");
+ a.href=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv"}));
+ a.download="umami-demo-"+sites[state.site].domain+"-"+state.days+"d.csv";
+ document.body.appendChild(a);a.click();a.remove();
+};
+document.getElementById("livePause").onclick=function(){
+ state.livePaused=!state.livePaused;
+ this.textContent=state.livePaused?"繼續即時更新":"暫停即時更新";renderLive();
+};
+renderSiteSel();render();
+for(var i=0;i<6;i++)liveTick();
+setInterval(liveTick,2500);
+</script>
+</body>
+</html>
